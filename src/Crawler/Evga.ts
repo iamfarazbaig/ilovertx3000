@@ -1,5 +1,5 @@
 import {CrawlerInterface} from './CrawlerInterface';
-import cheerio from 'cheerio';
+import { JSDOM } from 'jsdom';
 import {Product} from '../Model/Product';
 import {Logger} from '../Logger';
 import axios from 'axios';
@@ -15,11 +15,11 @@ export class Evga implements CrawlerInterface {
     const products: Product[] = [];
     try {
       const response = await axios.get(this.url);
-      const $ = cheerio.load(response.data);
-      $('.list-item').each((i, element) => {
-        const name = $(element).find('.pl-list-pname').text().trim();
-        const url  = $(element).find('a').first().attr('href');
-        const stock = $(element).find('.btnBigAddCart').length ? 'available' : 'Out of Stock';
+      const document = new JSDOM(response.data).window.document;
+      document.querySelectorAll('.list-item').forEach(element => {
+        const name = Array.from(element.querySelectorAll('.pl-list-pname'), n => n.textContent ?? '').join('').trim();
+        const url  = element.querySelector('a')?.getAttribute('href');
+        const stock = element.querySelectorAll('.btnBigAddCart').length ? 'available' : 'Out of Stock';
         if (name === '' || !url) {
           return;
         }
@@ -31,7 +31,7 @@ export class Evga implements CrawlerInterface {
         logger.debug(`Acquired stock from ${this.getRetailerName()}`, products[products.length - 1]);
       });
     } catch (e) {
-      logger.error(e.message, { url: this.url });
+      logger.error(e instanceof Error ? e.message : String(e), { url: this.url });
     }
     return products;
   }

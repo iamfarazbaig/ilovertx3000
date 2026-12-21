@@ -1,5 +1,5 @@
 import {CrawlerInterface} from './CrawlerInterface';
-import cheerio from 'cheerio';
+import { JSDOM } from 'jsdom';
 import {Product} from '../Model/Product';
 import {Logger} from '../Logger';
 import axios from 'axios';
@@ -19,11 +19,11 @@ export class Caseking implements CrawlerInterface {
     for await (const url of this.urls) {
       try {
         const response = await axios.get(url);
-        const $        = cheerio.load(response.data);
-        $('.ck_listing .artbox').each((i, element) => {
-          const name  = `${$(element).find('.ProductSubTitle').text().trim()} ${$(element).find('.ProductTitle').text().trim()}`.trim();
-          const url   = $(element).find('a.hover_bg').attr('href') as string;
-          const stock = $(element).find('.frontend_plugins_index_delivery_informations').text().trim();
+        const document = new JSDOM(response.data).window.document;
+        document.querySelectorAll('.ck_listing .artbox').forEach(element => {
+          const name  = `${Array.from(element.querySelectorAll('.ProductSubTitle'), n => n.textContent ?? '').join('').trim()} ${Array.from(element.querySelectorAll('.ProductTitle'), n => n.textContent ?? '').join('').trim()}`.trim();
+          const url   = element.querySelector('a.hover_bg')?.getAttribute('href');
+          const stock = Array.from(element.querySelectorAll('.frontend_plugins_index_delivery_informations'), n => n.textContent ?? '').join('').trim();
           if (!url || name === '' || stock === 'individuell') {
             return;
           }
@@ -35,7 +35,7 @@ export class Caseking implements CrawlerInterface {
           logger.debug(`Acquired stock from ${this.getRetailerName()}`, products[products.length - 1]);
         });
       } catch (e) {
-        logger.error(e.message, {url});
+        logger.error(e instanceof Error ? e.message : String(e), {url});
       }
     }
     return products;

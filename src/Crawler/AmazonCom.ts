@@ -1,5 +1,5 @@
 import {CrawlerInterface} from './CrawlerInterface';
-import cheerio from 'cheerio';
+import { JSDOM } from 'jsdom';
 import axios from 'axios';
 import {Product} from '../Model/Product';
 import {Logger} from '../Logger';
@@ -38,9 +38,9 @@ export class AmazonCom implements CrawlerInterface {
             'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_10_1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/39.0.2171.95 Safari/537.36\'',
           }
         });
-        const $        = cheerio.load(response.data);
-        const name     = $('#productTitle').first().text().trim();
-        const stock    = $('#availability span').first().text().trim();
+        const document = new JSDOM(response.data).window.document;
+        const name     = (document.querySelector('#productTitle')?.textContent ?? '').trim();
+        const stock    = (document.querySelector('#availability span')?.textContent ?? '').trim();
         if (name === '') {
           continue;
         }
@@ -52,7 +52,7 @@ export class AmazonCom implements CrawlerInterface {
         });
         logger.debug(`Acquired stock from ${this.getRetailerName()}`, products[products.length - 1]);
       } catch (e) {
-        logger.error(e.message, {url});
+        logger.error(e instanceof Error ? e.message : String(e), {url});
       }
     }
     return products;
