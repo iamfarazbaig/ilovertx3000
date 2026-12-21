@@ -1,5 +1,5 @@
 import {CrawlerInterface} from './CrawlerInterface';
-import cheerio from 'cheerio';
+import { JSDOM } from 'jsdom';
 import {Product} from '../Model/Product';
 import {Logger} from '../Logger';
 import axios from 'axios';
@@ -24,13 +24,13 @@ export class NvidiaUs implements CrawlerInterface {
         if (response.status !== 200) {
           continue;
         }
-        const $          = cheerio.load(response.data);
+        const document = new JSDOM(response.data).window.document;
         product.retailer = this.getRetailerName();
-        product.stock    = $('.oos-btn').first().text().trim();
+        product.stock    = (document.querySelector('.oos-btn')?.textContent ?? '').trim();
         logger.debug(`Acquired stock from ${this.getRetailerName()}`, product);
         products.push(product);
       } catch (e) {
-        logger.error(e.message, { url: product.url });
+        logger.error(e instanceof Error ? e.message : String(e), { url: product.url });
       }
     }
     return products;
